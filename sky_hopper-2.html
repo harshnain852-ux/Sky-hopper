@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sky Hopper</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#101827;color:#fff;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;overflow:hidden}
+  canvas{width:min(94vw,480px);height:auto;max-height:92vh;border:3px solid #26344d;border-radius:18px;box-shadow:0 18px 50px #0008;touch-action:none;background:#7bdff2}
+  .hint{position:fixed;bottom:10px;opacity:.65;font-size:13px}
+</style>
+</head>
+<body>
+<canvas id="game" width="480" height="720"></canvas>
+<div class="hint">Tap / click / Space to jump</div>
+<script>
+const c=document.getElementById("game"),x=c.getContext("2d");
+let player, obstacles, stars, score, best=+localStorage.skyHopperBest||0, speed, spawn, gameOver, started;
+
+function reset(){
+  player={x:115,y:350,vy:0,r:18};
+  obstacles=[]; stars=[]; score=0; speed=3.2; spawn=0; gameOver=false; started=false;
+  for(let i=0;i<35;i++) stars.push({x:Math.random()*480,y:Math.random()*720,r:Math.random()*1.8+.4});
+}
+function jump(){
+  if(gameOver){reset(); return}
+  started=true; player.vy=-7.8;
+}
+addEventListener("keydown",e=>{if(e.code==="Space"||e.code==="ArrowUp"){e.preventDefault();jump()}});
+c.addEventListener("pointerdown",jump);
+
+function addObstacle(){
+  const gap=155, top=90+Math.random()*300;
+  obstacles.push({x:500,top,bottom:top+gap,w:58,passed:false});
+}
+function hit(o){
+  return player.x+player.r>o.x && player.x-player.r<o.x+o.w &&
+         (player.y-player.r<o.top || player.y+player.r>o.bottom);
+}
+function update(){
+  if(!started||gameOver)return;
+  player.vy+=.38; player.y+=player.vy;
+  spawn--;
+  if(spawn<=0){addObstacle();spawn=90}
+  obstacles.forEach(o=>{
+    o.x-=speed;
+    if(!o.passed&&o.x+o.w<player.x){o.passed=true;score++;speed=Math.min(6.2,3.2+score*.045)}
+    if(hit(o)) end();
+  });
+  obstacles=obstacles.filter(o=>o.x+o.w>-20);
+  if(player.y-player.r<0||player.y+player.r>720)end();
+}
+function end(){
+  gameOver=true;
+  best=Math.max(best,score);
+  localStorage.skyHopperBest=best;
+}
+function draw(){
+  const g=x.createLinearGradient(0,0,0,720);g.addColorStop(0,"#79d8ff");g.addColorStop(1,"#d5f7ff");
+  x.fillStyle=g;x.fillRect(0,0,480,720);
+
+  stars.forEach(s=>{x.fillStyle="#fff8";x.beginPath();x.arc(s.x,s.y,s.r,0,7);x.fill()});
+  // distant islands
+  x.fillStyle="#8ed081";
+  for(let i=0;i<6;i++){let bx=i*100-30; x.beginPath();x.ellipse(bx,650,110,65,0,0,7);x.fill()}
+
+  obstacles.forEach(o=>{
+    x.fillStyle="#ff9f43";x.fillRect(o.x,0,o.w,o.top);
+    x.fillRect(o.x,o.bottom,o.w,720-o.bottom);
+    x.fillStyle="#ffbd69";x.fillRect(o.x-6,o.top-18,o.w+12,18);x.fillRect(o.x-6,o.bottom,o.w+12,18);
+  });
+
+  // player: a little rocket
+  x.save();x.translate(player.x,player.y);x.rotate(Math.max(-.45,Math.min(.7,player.vy*.045)));
+  x.fillStyle="#ff5c77";x.beginPath();x.moveTo(-23,0);x.lineTo(10,-17);x.lineTo(25,0);x.lineTo(10,17);x.closePath();x.fill();
+  x.fillStyle="#fff";x.beginPath();x.arc(7,-3,6,0,7);x.fill();
+  x.fillStyle="#24334d";x.beginPath();x.arc(9,-3,2.5,0,7);x.fill();
+  x.fillStyle="#ffd166";x.beginPath();x.moveTo(-22,0);x.lineTo(-34,-8);x.lineTo(-29,0);x.lineTo(-34,8);x.closePath();x.fill();
+  x.restore();
+
+  x.textAlign="center";x.fillStyle="#17324d";x.font="bold 52px system-ui";x.fillText(score,240,72);
+  x.font="bold 18px system-ui";x.fillText("BEST "+best,240,102);
+
+  if(!started){
+    x.fillStyle="#17324dcc";x.roundRect(55,270,370,150,22);x.fill();
+    x.fillStyle="#fff";x.font="bold 34px system-ui";x.fillText("SKY HOPPER",240,320);
+    x.font="18px system-ui";x.fillText("Tap to launch the rocket",240,357);
+    x.font="14px system-ui";x.fillText("Fly through the gates • Don't crash!",240,386);
+  }
+  if(gameOver){
+    x.fillStyle="#17324dd9";x.roundRect(55,270,370,180,22);x.fill();
+    x.fillStyle="#fff";x.font="bold 34px system-ui";x.fillText("CRASHED!",240,325);
+    x.font="20px system-ui";x.fillText(`Score: ${score}   Best: ${best}`,240,362);
+    x.font="16px system-ui";x.fillText("Tap to try again",240,405);
+  }
+}
+function loop(){update();draw();requestAnimationFrame(loop)}
+reset();loop();
+</script>
+</body>
+</html>
